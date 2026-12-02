@@ -1,0 +1,38 @@
+name: Refresh Python and Rust dependencies
+
+on:
+  push:
+    branches:
+      - maintenance/dependency-refresh-2026-12
+
+permissions:
+  contents: write
+
+concurrency:
+  group: native-dependency-refresh-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event.head_commit.message != 'chore(deps): refresh Python and Rust lockfile'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Upgrade Rust lockfile and validate
+        run: |
+          cargo update --manifest-path desktop/src-tauri/Cargo.toml
+          cargo check --manifest-path desktop/src-tauri/Cargo.toml --locked
+      - name: Commit refreshed Rust lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add desktop/src-tauri/Cargo.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(deps): refresh Rust lockfile"
+            git push
+          fi
